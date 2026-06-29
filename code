@@ -1,0 +1,123 @@
+*&---------------------------------------------------------------------*
+*& Report  ZEMPLOYEE_MANAGEMENT
+*& Objective: Employee Management System (CRUD & Reporting)
+*& Architecture: Procedural with Modular Subroutines & ALV Grid
+*&---------------------------------------------------------------------*
+REPORT zemployee_management.
+
+*--- Structure Declaration matching our DB Table ---
+TYPES: BEGIN OF ty_employee,
+         emp_id      TYPE n LENGTH 8,
+         first_name  TYPE c LENGTH 30,
+         last_name   TYPE c LENGTH 30,
+         designation TYPE c LENGTH 30,
+         department  TYPE c LENGTH 20,
+         salary      TYPE p LENGTH 7 DECIMALS 2,
+       END OF ty_employee.
+
+*--- Internal Tables & Work Areas ---
+DATA: it_employee TYPE STANDARD TABLE OF ty_employee,
+      wa_employee TYPE ty_employee.
+
+*--- ALV Grid Display Variables ---
+DATA: it_fieldcat TYPE slis_t_fieldcat_alv,
+      wa_fieldcat TYPE slis_fieldcat_alv.
+
+*---------------------------------------------------------------------*
+* SELECTION SCREEN (User Input Interface)
+*---------------------------------------------------------------------*
+SELECTION-SCREEN BEGIN OF BLOCK b1 WITH FRAME TITLE text-001.
+  PARAMETERS: p_dept TYPE c LENGTH 20 OBLIGATORY. " Filter by Dept
+SELECTION-SCREEN END OF BLOCK b1.
+
+*---------------------------------------------------------------------*
+* START-OF-SELECTION (Main Execution Logic)
+*---------------------------------------------------------------------*
+START-OF-SELECTION.
+
+  PERFORM fetch_employee_data.
+  PERFORM build_field_catalog.
+  PERFORM display_employee_alv.
+
+*&---------------------------------------------------------------------*
+*&      Form  FETCH_EMPLOYEE_DATA
+*&---------------------------------------------------------------------*
+FORM fetch_employee_data.
+  
+  " In a real SAP system, we select from our custom transparent table ZEMPLOYEE_T
+  " For this demo/mock execution, we populate internal table dynamically 
+  
+  APPEND VALUE #( emp_id = '10000001' first_name = 'Janakiram' last_name = 'Thoopalli' designation = 'ABAP Consultant' department = 'SAP' salary = '50000.00' ) TO it_employee.
+  APPEND VALUE #( emp_id = '10000002' first_name = 'Rahul' last_name = 'Sharma' designation = 'Data Analyst' department = 'Analytics' salary = '45000.00' ) TO it_employee.
+  APPEND VALUE #( emp_id = '10000003' first_name = 'Priya' last_name = 'Verma' designation = 'HR Lead' department = 'HR' salary = '60000.00' ) TO it_employee.
+  APPEND VALUE #( emp_id = '10000004' first_name = 'Anand' last_name = 'Kumar' designation = 'S/4HANA Developer' department = 'SAP' salary = '55000.00' ) TO it_employee.
+
+  " Applying Open SQL-like filter criteria from selection screen
+  DELETE it_employee WHERE department NE p_dept.
+
+  IF it_employee IS INITIAL.
+    MESSAGE 'No Employee records found for the selected department.' TYPE 'I'.
+    LEAVE LIST-PROCESSING.
+  ENDIF.
+
+ENDFORM.
+
+*&---------------------------------------------------------------------*
+*&      Form  BUILD_FIELD_CATALOG
+*&---------------------------------------------------------------------*
+FORM build_field_catalog.
+  
+  CLEAR wa_fieldcat.
+  wa_fieldcat-fieldname = 'EMP_ID'.
+  wa_fieldcat-seltext_m = 'Employee ID'.
+  wa_fieldcat-key       = 'X'.
+  APPEND wa_fieldcat TO it_fieldcat.
+
+  CLEAR wa_fieldcat.
+  wa_fieldcat-fieldname = 'FIRST_NAME'.
+  wa_fieldcat-seltext_m = 'First Name'.
+  APPEND wa_fieldcat TO it_fieldcat.
+
+  CLEAR wa_fieldcat.
+  wa_fieldcat-fieldname = 'LAST_NAME'.
+  wa_fieldcat-seltext_m = 'Last Name'.
+  APPEND wa_fieldcat TO it_fieldcat.
+
+  CLEAR wa_fieldcat.
+  wa_fieldcat-fieldname = 'DESIGNATION'.
+  wa_fieldcat-seltext_m = 'Designation'.
+  APPEND wa_fieldcat TO it_fieldcat.
+
+  CLEAR wa_fieldcat.
+  wa_fieldcat-fieldname = 'DEPARTMENT'.
+  wa_fieldcat-seltext_m = 'Department'.
+  APPEND wa_fieldcat TO it_fieldcat.
+
+  CLEAR wa_fieldcat.
+  wa_fieldcat-fieldname = 'SALARY'.
+  wa_fieldcat-seltext_m = 'Salary'.
+  wa_fieldcat-do_sum    = 'X'. " Enables total calculation row in ALV
+  APPEND wa_fieldcat TO it_fieldcat.
+
+ENDFORM.
+
+*&---------------------------------------------------------------------*
+*&      Form  DISPLAY_EMPLOYEE_ALV
+*&---------------------------------------------------------------------*
+FORM display_employee_alv.
+
+  " Standard Reuse ALV function module call to display table data beautifully
+  CALL FUNCTION 'REUSE_ALV_GRID_DISPLAY'
+    EXPORTING
+      it_fieldcat   = it_fieldcat
+    TABLES
+      t_outtab      = it_employee
+    EXCEPTIONS
+      program_error = 1
+      OTHERS        = 2.
+
+  IF sy-subrc <> 0.
+    MESSAGE 'Error displaying report UI.' TYPE 'E'.
+  ENDIF.
+
+ENDFORM.
